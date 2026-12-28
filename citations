@@ -1,0 +1,50 @@
+###############################################
+Source: https://github.com/Lachy-Dauth/mega-gem/blob/main/research/RULES.md
+Description: I used this as a reference to the rules of Mega Gem when building my project
+###############################################
+Source: https://academy.cs.cmu.edu/cpcs-docs/events
+Description: I read about how to create interactive events using CMU graphics
+###############################################
+Source: Gem images: "FREE Fantasy shiny magic gems icon pack" by Wishowaty https://wishowaty.itch.io/free-shiny-gems-icon-pack
+Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Description: Used for the gem images in the game. Renamed files to match gem colors.
+###############################################
+Background image: "Glowing amethyst crystal cave illustration" by EvaMichalkova
+on Pixabay (AI-generated)
+https://pixabay.com/illustrations/amethyst-cave-underground-beams-8731630/
+Used under the Pixabay Content License. Used as the game background
+with a dark overlay drawn on top.
+###############################################
+Source: Claude Code and Claude (claude.ai), model Claude Opus 5.5, by Anthropic
+https://claude.com/claude-code
+Description: Used as a reviewer, tutor, and for two small pieces of drawing code.
+All prompts and full responses are logged in the ai_prompts folder.
+
+Code written or partly written by AI (also cited in comments above the code in draw.py):
+- draw.py, drawAuctionCard: PARTLY mine. Structure (shadow, card body, inner
+border, header banner) adapted from a template Claude wrote (ai_prompts/prompt5.md).
+I wrote the loan/invest variants, the treasure gem icons, and the subtitles.
+- draw.py, drawTreasureCenter: written by Claude (ai_prompts/prompt8.md).
+I adjusted by spacing and sparkle positions.
+
+No-code help:
+- Checked my game logic against the MegaGem rules and ran test games (prompt1, prompt7)
+- Suggested UI layout and improvements (prompt2, prompt3, prompt6)
+- Explained how to load images with drawImage (prompt4)
+- Gave a step-by-step plan for the bots, which I wrote myself (prompt7)
+- Reviewed my project against the term project rubric (prompt9)
+###############################################
+Source: https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax
+Description: I read about how to format my readme file
+###############################################
+Source: MegaGem (original single-player version) https://github.com/nogagercsak/mega-gem-ai
+Description: game.py, bot.py, cards.py, player.py, constants.py and the images come from there.
+static/draw.js is a JavaScript port of its draw.py.
+###############################################
+Source: Claude Code, model Claude Opus 5.6, by Anthropic https://claude.com/claude-code
+Description: Wrote the live version: server.py, room.py, the static folder, the tests,
+and the small changes to the original game files.
+###############################################
+Fallback fonts for devices without Luminari, Trattatello and Futura:
+MedievalSharp, Macondo and Jost, from Google Fonts, SIL Open Font License 1.1
+https://openfontlicense.org
