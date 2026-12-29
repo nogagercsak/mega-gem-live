@@ -44,6 +44,7 @@ static/draw.js is a JavaScript port of its draw.py.
 Source: Claude Code, model Claude Opus 5.6, by Anthropic https://claude.com/claude-code
 Description: Wrote the live version: server.py, room.py, the static folder, the tests,
 and the small changes to the original game files.
+Also composed the background music, which static/music.js plays without any sound files.
 ###############################################
 Fallback fonts for devices without Luminari, Trattatello and Futura:
 MedievalSharp, Macondo and Jost, from Google Fonts, SIL Open Font License 1.1

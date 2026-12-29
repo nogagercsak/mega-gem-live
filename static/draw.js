@@ -134,7 +134,7 @@ function drawTallBoard(state, ui) {
   const cy = tableTop + 156;
   const parts = [
     drawText('MegaGem', 10, 26, {size: 26, color: 'url(#goldText)', font: 'title', bold: true, align: 'left'}),
-    drawButton('Rules', 315, 8, 72, 36, 'rules', {size: 14}) + drawButton('Leave', 398, 8, 72, 36, 'leave', {size: 14}),
+    drawMusicButton(232, 8, 36) + drawButton('Rules', 315, 8, 72, 36, 'rules', {size: 14}) + drawButton('Leave', 398, 8, 72, 36, 'leave', {size: 14}),
     drawText(`Round ${game.round} · ${game.deckSize} gems left`, 10, 60, {size: 13, color: mutedColor, align: 'left'}) +
       drawText(`Table ${state.code}`, 470, 60, {size: 13, color: mutedColor, align: 'right'}),
     drawPill(240, cy, 464, 312, 'rgb(28,20,24)', 64) + drawPill(240, cy, 456, 304, 'url(#wood)', 60) + drawPill(240, cy, 436, 284, 'url(#felt)', 50),
@@ -172,9 +172,14 @@ function drawTopBar(state) {
   const game = state.game;
   return drawText(`Round ${game.round}`, 20, 35, {size: 18, bold: true, align: 'left'}) +
     drawText(`${game.deckSize} gems left in the deck`, 112, 35, {size: 14, color: mutedColor, align: 'left'}) +
-    drawText(`Table ${state.code}`, 1015, 35, {size: 14, color: mutedColor, align: 'right'}) +
+    drawText(`Table ${state.code}`, 932, 35, {size: 14, color: mutedColor, align: 'right'}) +
+    drawMusicButton(947, 18, 34) +
     drawButton('Rules', 1030, 18, 72, 34, 'rules', {size: 14}) +
     drawButton('Leave', 1113, 18, 72, 34, 'leave', {size: 14});
+}
+
+function drawMusicButton(x, y, height) {
+  return drawButton(musicOn ? '♪ On' : '♪ Off', x, y, 72, height, 'music', {size: 14, name: musicOn ? 'Turn music off' : 'Turn music on'});
 }
 
 function drawAuctionCard(game, cx, cy) {

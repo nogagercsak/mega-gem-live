@@ -239,6 +239,7 @@ function render() {
   else [name, html] = ['board', drawBoard(state, ui)];
   const changed = screen.dataset.name !== name;
   screen.dataset.name = name;
+  setMusicWanted(state !== null && state.game !== null);
   if (changed) screen.innerHTML = html;
   else patch(screen, html);
   updateClock();
@@ -391,7 +392,7 @@ function gameOverScreen() {
     <div class="actions">
       ${state.isHost ? button('Play again', 'lobby', {filled: true, big: true}) : `<p>Waiting for ${escapeText(state.hostName)} to set up another game</p>`}
     </div>
-    ${button('Leave table', 'leave', {quiet: true})}
+    <div class="actions">${button(musicOn ? 'Turn music off' : 'Turn music on', 'music', {quiet: true})}${button('Leave table', 'leave', {quiet: true})}</div>
   </div>`;
 }
 
@@ -512,6 +513,7 @@ const actions = {
     send({type: 'leave'});
     leaveTable('');
   },
+  music: () => { toggleMusic(); render(); },
   rules: () => { ui.rulesPage = 0; renderRules(); },
   prevPage: () => turnPage(-1),
   nextPage: () => turnPage(1)
