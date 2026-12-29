@@ -5,7 +5,9 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+import bot
 import room as roomModule
+from game import Game
 from room import Room, RoomError
 
 
@@ -200,6 +202,100 @@ class RoomTests(unittest.TestCase):
         self.assertEqual(first.messages[-1]['type'], 'replaced')
         room.disconnect(people[0], first) # the old tab closing changes nothing
         self.assertIs(people[0].connection, second)
+
+
+class BotRevealTests(unittest.TestCase):
+
+    def reveals(self, hand, gemsTaken, chart='A', bids=(9, 2, 1), kind=bot.simpleBot, valued={}, collection=()):
+        # the color the bot reveals after winning gemsTaken
+        game = Game([kind(name) for name in 'abc'], chart)
+        game.valuedGems.update(valued)
+        game.players[1].collection = list(collection)
+        winner = game.players[0]
+        winner.hand = list(hand)
+        game.lastRound = {'bids': list(bids), 'gemsTaken': gemsTaken}
+        return winner.chooseGemToReveal(game)
+
+    def testRevealsTheGemItBidHighOn(self):
+        self.assertEqual(self.reveals(['blue', 'green', 'pink'], ['green']), 'green')
+
+    def testTwoGemsRevealsTheBiggerHint(self):
+        self.assertEqual(self.reveals(['blue', 'green', 'green'], ['blue', 'green']), 'green')
+
+    def testFewestGemsLeftWhenNothingIsSuspected(self):
+        hand = ['green', 'blue']
+        gone = ['blue', 'blue', 'blue'] # blue has fewer gems left to win
+        for gemsTaken, chart, bids in ((['pink'], 'A', (9, 2, 1)), # doesn't hold what it won
+                                       ([], 'A', (9, 2, 1)), # won a loan or investment
+                                       (['green'], 'A', (0, 0, 0)), # won for free
+                                       (['green'], 'B', (9, 2, 1))): # holding it lowers its value
+            with self.subTest(gemsTaken=gemsTaken, chart=chart, bids=bids):
+                self.assertEqual(self.reveals(hand, gemsTaken, chart, bids, collection=gone), 'blue')
+
+    def testMonteCarloBotLowersTheOthersBids(self):
+        # on chart D the next green drops from 20 to 18, but the next blue drops from 15 to 11
+        self.assertEqual(self.reveals(['green', 'blue'], [], 'D', kind=bot.MonteCarloBot, valued={'blue': 2}), 'blue')
+        # on chart A values only go up, and blue has fewer gems left to push up
+        self.assertEqual(self.reveals(['green', 'blue'], [], 'A', kind=bot.MonteCarloBot, valued={'blue': 3}), 'blue')
+
+
+class BotMissionTests(unittest.TestCase):
+
+    def makeGame(self, kind, collection, auctionGems, gems=1):
+        game = Game([kind(name) for name in 'abc'], 'A')
+        game.players[0].collection = list(collection)
+        game.auctionGems = list(auctionGems)
+        game.currentAuction = {'type': 'treasure', 'gems': gems}
+        game.missions = [{'name': 'Pendant', 'points': 5, 'kind': 'specific', 'gems': ['blue', 'pink']},
+                         {'name': 'Crown', 'points': 10, 'kind': 'differentAny', 'size': 3}]
+        return game, game.players[0]
+
+    def testCountsOnlyMissionsTheAuctionCompletes(self):
+        for collection, auctionGems, gems, points in ((['blue'], ['pink', 'green'], 1, 5),
+                                                      (['blue'], ['green', 'pink'], 1, 0), # pink isn't up yet
+                                                      (['blue'], ['green', 'pink'], 2, 15), # both at once
+                                                      ([], ['pink', 'green'], 1, 0)):
+            with self.subTest(collection=collection, auctionGems=auctionGems, gems=gems):
+                game, player = self.makeGame(bot.simpleBot, collection, auctionGems, gems)
+                self.assertEqual(player.missionPoints(game), points)
+
+    def testSmarterBotsBidMoreToCompleteAMission(self):
+        for kind in (bot.simpleBot, bot.MonteCarloBot):
+            with self.subTest(kind=kind.__name__):
+                game, player = self.makeGame(kind, ['blue', 'green'], ['pink', 'green'])
+                player.hand = []
+                if kind is bot.MonteCarloBot: # fixed estimate, so only the missions change the bid
+                    player.getGemsLefts = lambda game: []
+                    player.manySimulations = lambda game, gems, trials: dict.fromkeys(game.valuedGems, 0)
+                withMissions = player.chooseBid(game)
+                game.missions = []
+                self.assertGreater(withMissions, player.chooseBid(game))
+
+
+class BotEstimateTests(unittest.TestCase):
+
+    def testCountsTheHiddenHands(self):
+        # chart A is worth 4 per gem. 15 gems are hidden in hands, 13 are in the deck, 2 are on show
+        game = Game([bot.simpleBot(name) for name in 'abc'], 'A')
+        game.auctionGems = ['green', 'pink']
+        player = game.players[0]
+        player.hand = ['blue'] * 5
+        everyone = player.estimateValue(game, 'green', useHand=False)
+        self.assertAlmostEqual(everyone, 4 * 15 * 5 / 28)
+        self.assertAlmostEqual(player.estimateValue(game, 'green', useHand=True), 4 * 10 * 5 / 23)
+        self.assertEqual(player.estimateValue(game, 'blue', useHand=True), 20)
+
+    def testOpeningBidsAreSensible(self):
+        for chart in 'ABCDE':
+            for kind in (bot.superSimpleBot, bot.cautiousBot):
+                with self.subTest(chart=chart, kind=kind.__name__):
+                    game = Game([kind(name) for name in 'abcd'], chart)
+                    game.currentAuction = {'type': 'treasure', 'gems': 1}
+                    player = game.players[0]
+                    bid = player.chooseBid(game)
+                    self.assertGreater(bid, 0)
+                    # never more than the gem is expected to be worth
+                    self.assertLessEqual(bid, player.estimateValue(game, game.auctionGems[0], useHand=False))
 
 
 if __name__ == '__main__':
