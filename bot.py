@@ -1,5 +1,6 @@
 import player
 import random
+import cards
 import constants
 
 class Bot(player.Player):
@@ -8,8 +9,42 @@ class Bot(player.Player):
         super().__init__(name, False)
 
     def chooseGemToReveal(self, game):
-        return random.choice(self.hand)
-    
+        # winning a gem with the highest bid hints that you hold more of that color,
+        # so reveal the color the others already suspect instead of giving away something new
+        suspected = None
+        biggestBoost = 0
+
+        if max(game.lastRound['bids']) > 0: # winning with $0 doesn't hint at anything
+            for color in game.lastRound['gemsTaken']:
+                if color not in self.hand:
+                    continue
+                boost = self.handBoost(game, color)
+                if boost > biggestBoost:
+                    biggestBoost = boost
+                    suspected = color
+
+        if suspected is not None:
+            return suspected
+        return self.leastUsefulGem(game)
+
+    def leastUsefulGem(self, game):
+        # nothing is suspected, so reveal the color with the fewest gems left to win,
+        # since knowing its value helps the others the least
+        return min(self.hand, key=lambda color: self.gemsStillToWin(game, color))
+
+    def gemsStillToWin(self, game, color):
+        # the most gems of this color that could still be auctioned, as far as this bot knows
+        seen = game.valuedGems[color] + self.hand.count(color)
+        for player in game.players:
+            seen += player.collection.count(color)
+        return 6 - seen
+
+    def handBoost(self, game, color):
+        # how much more this color looks worth when you can see this bot's hand.
+        # zero or negative means the hand is no reason to bid high (e.g. on chart B)
+        numOfGem = min(game.valuedGems[color] + self.hand.count(color), 5)
+        return game.valueChart[numOfGem] - game.gemValue(color)
+
     def chooseBid(self, game):
 
         auction = game.currentAuction
@@ -24,6 +59,40 @@ class Bot(player.Player):
     def treasureBid(self, game):
         bid = random.randint(0, 5)
         return min(bid, self.coins)
+
+    def estimateValue(self, game, color, useHand):
+        # what a color should be worth at the end of the game. Every hand gem ends up in the
+        # Value Display, so add the number of this color you'd expect in the hidden hands.
+        known = game.valuedGems[color]
+        hidden = sum(len(player.hand) for player in game.players)
+        if useHand:
+            known += self.hand.count(color)
+            hidden -= len(self.hand)
+
+        seen = known + game.auctionGems.count(color)
+        for player in game.players:
+            seen += player.collection.count(color)
+
+        expected = known
+        if hidden > 0:
+            expected += hidden * (6 - seen) / (hidden + len(game.gemDeck))
+        expected = min(expected, 5)
+
+        # expected is rarely a whole number, so blend the two nearest values on the chart
+        low = int(expected)
+        high = min(low + 1, 5)
+        return game.valueChart[low] + (expected - low) * (game.valueChart[high] - game.valueChart[low])
+
+    def missionPoints(self, game):
+        # points from every mission this bot would complete by winning the current auction
+        numGems = min(game.currentAuction['gems'], len(game.auctionGems))
+        counts = cards.countColors(self.collection + game.auctionGems[:numGems])
+
+        points = 0
+        for mission in game.missions:
+            if cards.missionIsComplete(mission, counts):
+                points += mission['points']
+        return points
 
     def loanBid(self, game):
         loanValue = game.currentAuction['amount']
@@ -43,54 +112,61 @@ class Bot(player.Player):
 
 
 
-# calculates EV based off display value
+# plays like a beginner: values gems sensibly from what everyone can see, but ignores its
+# own hand and the missions, pays too much for gems and loans, and skips investments
 class superSimpleBot(Bot):
-    
-    def treasureBid(self, game):
-        
-        auction = game.currentAuction
 
-        numGemsForAuction = min(auction['gems'], len(game.auctionGems))
+    bidShare = 1
+
+    def treasureBid(self, game):
+
+        numGemsForAuction = min(game.currentAuction['gems'], len(game.auctionGems))
 
         totalEV = 0
+        for color in game.auctionGems[:numGemsForAuction]:
+            totalEV += self.estimateValue(game, color, useHand=False)
 
-        for gemIndex in range(numGemsForAuction):
-            color = game.auctionGems[gemIndex]
-            totalEV += game.gemValue(color)
-            
-        bid = int(totalEV * 0.75)
+        return min(int(totalEV * self.bidShare), self.coins)
 
-        return min(bid, self.coins)
+    def loanBid(self, game):
+        return min(int(0.8 * game.currentAuction['amount']), self.coins)
 
-# calculates EV based off display value + info in their hand
+    def investBid(self, game):
+        return 0
+
+# a beginner who is careful with gems, so not every easy bot bids the same
+class cautiousBot(superSimpleBot):
+
+    bidShare = 0.3
+
+# estimates EV from what everyone can see + its own hand + missions
 class simpleBot(Bot):
 
+    bidShare = 0.75
+
     def treasureBid(self, game):
-        
-        auction = game.currentAuction
 
-        numGemsForAuction = min(auction['gems'], len(game.auctionGems))
+        numGemsForAuction = min(game.currentAuction['gems'], len(game.auctionGems))
 
-        totalEV = 0
+        totalEV = self.missionPoints(game)
+        for color in game.auctionGems[:numGemsForAuction]:
+            totalEV += self.estimateValue(game, color, useHand=True)
 
-        for gemIndex in range(numGemsForAuction):
-
-            color = game.auctionGems[gemIndex]
-            numOfGem = game.valuedGems[color]
-            numOfGem += self.hand.count(color)
-
-            if numOfGem > 5:
-                numOfGem = 5
-
-            totalEV += game.valueChart[numOfGem]
-            
-        bid = int(totalEV * 0.75)
-
-        return min(bid, self.coins)
+        return min(int(totalEV * self.bidShare), self.coins)
 
 
 # runs simulations to try and predict EV of gem
 class MonteCarloBot(Bot):
+
+    def leastUsefulGem(self, game):
+        # this bot estimates values well without the display, so it reveals the color
+        # that makes the others bid the least on the gems still to come
+        def effectOnBids(color):
+            numOfGem = min(game.valuedGems[color] + 1, 5)
+            change = game.valueChart[numOfGem] - game.gemValue(color)
+            return change * self.gemsStillToWin(game, color)
+
+        return min(self.hand, key=effectOnBids)
 
     def getGemsLefts(self, game):
 
@@ -166,6 +242,7 @@ class MonteCarloBot(Bot):
         for i in range(numGemsForAuction):
             totalEV += avgGemsEV[game.auctionGems[i]]
             
+        totalEV += self.missionPoints(game)
         bid = int(totalEV * 0.5)
 
         return min(bid, self.coins)
@@ -181,10 +258,9 @@ class PersonSeat(simpleBot):
 
 
 def makeBots(difficulty, count):
-    # same lineups as the original game, plus a fourth bot for 5-player tables
     lineups = {
-        1: [superSimpleBot, superSimpleBot, simpleBot, superSimpleBot],
-        2: [simpleBot, superSimpleBot, MonteCarloBot, simpleBot],
-        3: [MonteCarloBot, simpleBot, MonteCarloBot, MonteCarloBot]
+        1: [cautiousBot, superSimpleBot, superSimpleBot, cautiousBot],
+        2: [simpleBot, MonteCarloBot, cautiousBot, simpleBot],
+        3: [MonteCarloBot, MonteCarloBot, MonteCarloBot, MonteCarloBot]
     }
     return [lineups[difficulty][i](constants.botNames[i]) for i in range(count)]
